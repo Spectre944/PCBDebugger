@@ -129,6 +129,11 @@ class AnalogSweepState:
     # Той самий підхід, що mismatch_details у PinSweepState — лише ПЕРШИЙ
     # випадок кожного каналу, для підсумкової таблиці в кінці обходу.
     mismatch_details: dict[int, tuple[float, float, float]] = field(default_factory=dict)
+    # Канал -> (очікувано, delta, факт) для цільового каналу на його власній
+    # ітерації — щоб підсумкова таблиця виводилась завжди, навіть при успіху.
+    target_readings: dict[int, tuple[float, float, float]] = field(default_factory=dict)
+    # Канали, на ітерації яких прийшов побитий/неповний кадр.
+    invalid_frame_channels: set[int] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         self.remaining = list(range(self.channels))
@@ -298,40 +303,61 @@ def build_analog_report_table(
     channel_map: dict,
     bad_channels: dict[int, tuple[float, float, float]],
     timeout_channels=(),
+    ok_channels: dict[int, tuple[float, float, float]] | None = None,
+    invalid_frame_channels=(),
 ) -> str:
     """
     bad_channels: {канал: (очікувано, delta, факт)}. Той самий підхід,
     що build_pin_report_table — таблиця замість довгого рядка через кому.
     timeout_channels: канали, на яких відповіді не було взагалі.
+    ok_channels: {канал: (очікувано, delta, факт)} — канали в нормі.
+                 Передаються, щоб таблиця виводилась завжди, а не лише
+                 при провалі перевірки.
+    invalid_frame_channels: канали, для яких прийшов побитий/неповний кадр.
     """
 
-    if not bad_channels and not timeout_channels:
+    ok_channels = ok_channels or {}
+
+    if (
+        not bad_channels
+        and not timeout_channels
+        and not ok_channels
+        and not invalid_frame_channels
+    ):
         return ""
 
-    rows_html = []
-    for channel in sorted(bad_channels):
-        expected, delta, actual = bad_channels[channel]
-        info = channel_map.get(str(channel), {})
-        name = info.get("name", f"CH{channel}")
-        nets = ", ".join(info.get("nets", [])) or "-"
-        rows_html.append(
-            f"<tr><td>{channel}</td><td>{name}</td><td>невірне значення</td>"
-            f"<td>{expected:+.2f} ± {delta:.2f}</td>"
-            f"<td>{actual:+.2f}</td><td>{nets}</td></tr>"
+    # Канал -> (статус, очікувано, факт). Пріоритет статусів: невірне
+    # значення > немає відповіді > побитий кадр > OK.
+    rows: dict[int, tuple[str, str, str]] = {}
+
+    for channel, (expected, delta, actual) in ok_channels.items():
+        rows[channel] = ("OK", f"{expected:+.2f} ± {delta:.2f}", f"{actual:+.2f}")
+    for channel in invalid_frame_channels:
+        rows[channel] = ("некоректний кадр", "—", "—")
+    for channel in timeout_channels:
+        rows[channel] = ("немає відповіді", "—", "—")
+    for channel, (expected, delta, actual) in bad_channels.items():
+        rows[channel] = (
+            "невірне значення",
+            f"{expected:+.2f} ± {delta:.2f}",
+            f"{actual:+.2f}",
         )
-    for channel in sorted(timeout_channels):
+
+    rows_html = []
+    for channel in sorted(rows):
+        status, expected_text, actual_text = rows[channel]
         info = channel_map.get(str(channel), {})
         name = info.get("name", f"CH{channel}")
         nets = ", ".join(info.get("nets", [])) or "-"
         rows_html.append(
-            f"<tr><td>{channel}</td><td>{name}</td><td>немає відповіді</td>"
-            f"<td>—</td><td>—</td><td>{nets}</td></tr>"
+            f"<tr><td>{channel}</td><td>{name}</td><td>{status}</td>"
+            f"<td>{expected_text}</td><td>{actual_text}</td><td>{nets}</td></tr>"
         )
 
     return (
         '<table border="1" cellspacing="0" cellpadding="4" '
         'style="border-collapse:collapse; font-family:Consolas,monospace; font-size:12px;">'
-        "<tr><th>Канал</th><th>Назва</th><th>Проблема</th><th>Очікувано</th><th>Факт</th><th>Nets</th></tr>"
+        "<tr><th>Канал</th><th>Назва</th><th>Статус</th><th>Очікувано</th><th>Факт</th><th>Nets</th></tr>"
         + "".join(rows_html)
         + "</table>"
     )
@@ -851,23 +877,37 @@ class SerialStepHandler(QObject):
             return
 
         bad_channels: dict[int, tuple[float, float, float]] = {}
+        ok_channels: dict[int, tuple[float, float, float]] = {}
 
         for channel, (actual_value, (expected_value, delta)) in enumerate(
             zip(actual, expected_per_channel)
         ):
+            row = (expected_value, delta, actual_value)
             if abs(actual_value - expected_value) > delta:
-                bad_channels[channel] = (expected_value, delta, actual_value)
+                bad_channels[channel] = row
+            else:
+                ok_channels[channel] = row
+
+        # Таблицю значень виводимо ЗАВЖДИ — і при успіху, і при провалі.
+        if bad_channels:
+            self.runner.log_detail(
+                f"ANALOG_CHECK: розбіжність ({len(bad_channels)} з {len(expected_per_channel)} каналів)"
+            )
+        else:
+            self.runner.log_detail(
+                f"ANALOG_CHECK: усі {len(expected_per_channel)} каналів у нормі"
+            )
+        self.runner.log_detail(
+            build_analog_report_table(
+                self.channel_map,
+                bad_channels,
+                ok_channels=ok_channels,
+            )
+        )
 
         if not bad_channels:
             self.runner.report_result("pass")
             return
-
-        self.runner.log_detail(
-            f"ANALOG_CHECK: розбіжність ({len(bad_channels)} з {len(expected_per_channel)} каналів)"
-        )
-        self.runner.log_detail(
-            build_analog_report_table(self.channel_map, bad_channels)
-        )
 
         bad_nets = get_nets_for_channels(bad_channels.keys(), self.channel_map)
 
@@ -1028,8 +1068,16 @@ class SerialStepHandler(QObject):
                 f"{len(expected_per_channel)})"
             )
             state.bad_channels.add(channel)
+            state.invalid_frame_channels.add(channel)
             self._advance_analog_sweep(state)
             return
+
+        target_expected, target_delta = expected_per_channel[channel]
+        state.target_readings[channel] = (
+            target_expected,
+            target_delta,
+            actual[channel],
+        )
 
         mismatches = {
             current_channel: (expected_value, delta, actual_value)
@@ -1081,23 +1129,36 @@ class SerialStepHandler(QObject):
 
         self._current_set_port = None
 
-        if not failed_channels:
+        # Таблицю значень виводимо ЗАВЖДИ — і при успіху, і при провалі.
+        # Для каналів без проблем показуємо значення цільового каналу на
+        # його власній ітерації.
+        ok_channels = {
+            channel: reading
+            for channel, reading in state.target_readings.items()
+            if channel not in failed_channels
+        }
+
+        if failed_channels:
+            self.runner.log_detail(
+                f"ANALOG_SWEEP: проблемні канали ({len(failed_channels)} з {state.channels})"
+            )
+        else:
             self.runner.log_detail(
                 f"ANALOG_SWEEP: усі {state.channels} каналів пройшли перевірку"
             )
-            self.runner.report_result("pass")
-            return
-
-        self.runner.log_detail(
-            f"ANALOG_SWEEP: проблемні канали ({len(failed_channels)} з {state.channels})"
-        )
         self.runner.log_detail(
             build_analog_report_table(
                 self.channel_map,
                 state.mismatch_details,
                 state.timeout_channels,
+                ok_channels=ok_channels,
+                invalid_frame_channels=state.invalid_frame_channels,
             )
         )
+
+        if not failed_channels:
+            self.runner.report_result("pass")
+            return
 
         bad_nets = get_nets_for_channels(failed_channels, self.channel_map)
 
