@@ -16,7 +16,7 @@ DEFAULT_PIN_SETTLE_DELAY_MS = 1000
 # Пауза між відправкою $D ... (встановлення каналів ЦАП) і запитом
 # $DAC VAL* в analog_sweep: плата має встигнути відпрацювати команду,
 # інакше запит іде одразу слідом і на плату приходять два пакети підряд.
-DEFAULT_ANALOG_SETTLE_DELAY_MS = 1000
+DEFAULT_ANALOG_SETTLE_DELAY_MS = 2000
 
 _PIN_VALUE_RE = re.compile(r"P(\d+)=([01])")
 
