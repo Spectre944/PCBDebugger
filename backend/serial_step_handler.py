@@ -919,7 +919,7 @@ class SerialStepHandler(QObject):
     def _handle_analog_sweep(self, index: int) -> None:
         """
         Проверяет КАЖДЫЙ канал ЦАП по очереди (п.8.3): для канала i
-        отправляется ПОЛНЫЙ пакет "$D ..." со высоким значением именно на
+        отправляется ПОЛНЫЙ пакет "$DAC ..." со высоким значением именно на
         i-м месте и низким на остальных, затем считывается и сверяется
         ответ. Аналог pin_sweep, но т.к. отдельной команды на один канал
         не существует (в отличие от $PIN Px) — на каждой итерации
@@ -1023,7 +1023,7 @@ class SerialStepHandler(QObject):
             for current_channel in range(state.channels)
         ]
 
-        match_fn = build_frame_match_fn("$D ")
+        match_fn = build_frame_match_fn("$DAC ")
 
         self._set_active_request(
             port_key=state.read_port,
