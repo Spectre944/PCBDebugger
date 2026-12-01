@@ -12,7 +12,7 @@ DEFAULT_TIMEOUT_MS = 2000
 DEFAULT_STEP_DELAY_MS = 500
 # Пауза між відправкою $PIN і запитом стану ($ALL TEST OUT) у pin_sweep:
 # процесор має встигнути обробити команду і змінити стан виводів.
-DEFAULT_PIN_SETTLE_DELAY_MS = 100
+DEFAULT_PIN_SETTLE_DELAY_MS = 1000
 
 _PIN_VALUE_RE = re.compile(r"P(\d+)=([01])")
 
@@ -712,7 +712,7 @@ class SerialStepHandler(QObject):
         # через ехо на шині). Пробіл після "$D" є в реальній відповіді
         # "$D 0.01 -0.01 ...*" і відсутній у "$DAC" — цього достатньо,
         # щоб їх не сплутати.
-        match_fn = build_frame_match_fn("$D ")
+        match_fn = build_frame_match_fn("$DAC ")
 
         self._set_active_request(
             port_key=port_key,
