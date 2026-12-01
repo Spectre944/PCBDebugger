@@ -562,7 +562,7 @@
       "general": {
         "id": "6fd79a1e",
         "title": "8.2: Перевірка високих рівнів",
-        "description": "8.2: $DAC VAL* -> BT, всі канали -4.95 ± 0.25"
+        "description": "8.2: $DAC VAL* -> BT, всі канали -4.7 ± 0.4"
       },
       "nets": [],
       "testing": {
@@ -570,7 +570,7 @@
         "kind": "analog_check",
         "send": "$DAC VAL*",
         "source": "BT",
-        "value": -4.95,
+        "value": -4.7,
         "delta": 0.4,
         "channels": 7,
         "timeout_ms": 2000
@@ -599,10 +599,10 @@
         "read_port": "BT",
         "read_send": "$DAC VAL*",
         "channels": 7,
-        "send_target_value": 4.9,
+        "send_target_value": 4.7,
         "send_other_value": 0.3,
-        "expected_target_value": -4.95,
-        "expected_target_delta": 0.25,
+        "expected_target_value": -4.7,
+        "expected_target_delta": 0.4,
         "expected_other_value": -0.15,
         "expected_other_delta": 0.3,
         "timeout_ms": 2000

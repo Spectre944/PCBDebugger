@@ -13,6 +13,10 @@ DEFAULT_STEP_DELAY_MS = 500
 # Пауза між відправкою $PIN і запитом стану ($ALL TEST OUT) у pin_sweep:
 # процесор має встигнути обробити команду і змінити стан виводів.
 DEFAULT_PIN_SETTLE_DELAY_MS = 1000
+# Пауза між відправкою $D ... (встановлення каналів ЦАП) і запитом
+# $DAC VAL* в analog_sweep: плата має встигнути відпрацювати команду,
+# інакше запит іде одразу слідом і на плату приходять два пакети підряд.
+DEFAULT_ANALOG_SETTLE_DELAY_MS = 2000
 
 _PIN_VALUE_RE = re.compile(r"P(\d+)=([01])")
 
@@ -122,6 +126,7 @@ class AnalogSweepState:
     expected_other_value: float
     expected_other_delta: float
     timeout_ms: int
+    settle_delay_ms: int = DEFAULT_ANALOG_SETTLE_DELAY_MS
 
     remaining: list[int] = field(init=False)
     bad_channels: set[int] = field(default_factory=set)
@@ -412,6 +417,14 @@ class SerialStepHandler(QObject):
         self._pin_settle_timer.setSingleShot(True)
         self._pin_settle_timer.timeout.connect(self._send_pin_state_request)
         self._pending_pin_read: tuple[int, dict[int, int], PinSweepState] | None = None
+
+        # Те саме для analog_sweep: пауза між $D ... і запитом $DAC VAL*.
+        self._analog_settle_timer = QTimer(self)
+        self._analog_settle_timer.setSingleShot(True)
+        self._analog_settle_timer.timeout.connect(self._send_analog_state_request)
+        self._pending_analog_read: (
+            tuple[int, list[tuple[float, float]], AnalogSweepState] | None
+        ) = None
 
         self._register_handlers()
         self._connect_signals()
@@ -939,8 +952,12 @@ class SerialStepHandler(QObject):
                 "expected_target_delta": 0.30,
                 "expected_other_value": 0.0,
                 "expected_other_delta": 0.10,
+                "settle_delay_ms": 1000,
                 "timeout_ms": 2000
             }
+
+        settle_delay_ms — пауза між командою $D ... і запитом read_send
+        (за замовчуванням DEFAULT_ANALOG_SETTLE_DELAY_MS).
         """
 
         testing = self.model.get_testing(index)
@@ -973,6 +990,15 @@ class SerialStepHandler(QObject):
             expected_other_value=float(testing.get("expected_other_value", 0.0)),
             expected_other_delta=float(testing.get("expected_other_delta", 0.1)),
             timeout_ms=timeout_ms,
+            settle_delay_ms=max(
+                0,
+                int(
+                    testing.get(
+                        "settle_delay_ms",
+                        DEFAULT_ANALOG_SETTLE_DELAY_MS,
+                    )
+                ),
+            ),
         )
 
         self.runner.log_detail(
@@ -1022,6 +1048,23 @@ class SerialStepHandler(QObject):
             else (state.expected_other_value, state.expected_other_delta)
             for current_channel in range(state.channels)
         ]
+
+        # Команда відправлена. Даємо платі час відпрацювати і лише потім
+        # запитуємо значення — інакше $D ... і $DAC VAL* йдуть впритул.
+        # QTimer не блокує основний потік.
+        self._pending_analog_read = (channel, expected_per_channel, state)
+        self._analog_settle_timer.start(state.settle_delay_ms)
+
+    def _send_analog_state_request(self) -> None:
+        """Викликається таймером: запитує значення ЦАП після паузи."""
+
+        pending = self._pending_analog_read
+        self._pending_analog_read = None
+
+        if pending is None:
+            return
+
+        channel, expected_per_channel, state = pending
 
         match_fn = build_frame_match_fn("$DAC ")
 
