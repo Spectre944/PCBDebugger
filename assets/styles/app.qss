@@ -1,0 +1,300 @@
+/*
+ * Загальний стиль PCB Debugger.
+ * $-змінні підставляє app/ui/theme.py з палітри поточної теми
+ * (DARK / LIGHT) — кольори міняти там, а не тут.
+ */
+
+* {
+    font-family: "$font_family";
+    font-size: $font_size;
+}
+
+QMainWindow, QStackedWidget, QStackedWidget > QWidget {
+    background: $window;
+    color: $text;
+}
+
+QToolTip {
+    background: $surface;
+    color: $text;
+    border: 1px solid $border_strong;
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+/* ---------- Меню ---------- */
+
+QMenuBar {
+    background: $window;
+    color: $text;
+    padding: 2px 6px;
+    border-bottom: 1px solid $border;
+}
+QMenuBar::item {
+    background: transparent;
+    padding: 6px 10px;
+    border-radius: 6px;
+}
+QMenuBar::item:selected { background: $surface_hover; }
+QMenuBar::item:pressed  { background: $accent_soft; color: $accent; }
+
+QMenu {
+    background: $surface;
+    color: $text;
+    border: 1px solid $border_strong;
+    border-radius: 8px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 28px 6px 12px;
+    border-radius: 5px;
+}
+QMenu::item:selected { background: $accent_soft; color: $text; }
+QMenu::item:disabled { color: $text_disabled; }
+QMenu::separator {
+    height: 1px;
+    background: $border;
+    margin: 4px 8px;
+}
+QMenu::indicator { width: 14px; height: 14px; left: 6px; }
+QMenu::indicator:checked { image: url("$icon_check"); }
+QMenu::item:checked { padding-left: 26px; }
+
+/* ---------- Статус-бар ---------- */
+
+QStatusBar {
+    background: $window;
+    color: $text_muted;
+    border-top: 1px solid $border;
+}
+QStatusBar::item { border: none; }
+QStatusBar QLabel { color: $text_muted; padding: 0 6px; }
+
+/* ---------- Картки (панелі) ---------- */
+
+QFrame[card="true"] {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 10px;
+}
+QFrame[card="true"] QLabel { background: transparent; }
+
+QLabel { color: $text; }
+QLabel[role="sectionTitle"] {
+    color: $text_muted;
+    font-size: $font_size_small;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+QLabel[role="pageTitle"] {
+    font-size: $font_size_large;
+    font-weight: 600;
+}
+QLabel[role="caption"] { color: $text_muted; }
+QLabel[role="value"]   { color: $text; }
+QLabel[role="hint"] {
+    color: $text_muted;
+    font-size: $font_size_small;
+}
+
+QFrame[frameShape="4"], QFrame[frameShape="5"] {   /* HLine / VLine */
+    color: $border;
+    background: $border;
+    border: none;
+    max-height: 1px;
+}
+
+/* ---------- Індикатор стану дебагу (пігулка) ---------- */
+
+QLabel#label_debugStatus {
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 11px;
+    background: $surface_alt;
+    color: $text_muted;
+}
+QLabel#label_debugStatus[state="running"]    { background: $success_soft; color: $success; }
+QLabel#label_debugStatus[state="manual"]     { background: $warning_soft; color: $warning; }
+QLabel#label_debugStatus[state="breakpoint"] { background: $danger_soft;  color: $danger; }
+QLabel#label_debugStatus[state="paused"]     { background: $surface_alt;  color: $text_muted; }
+QLabel#label_debugStatus[state="finished"]   { background: $info_soft;    color: $info; }
+
+/* Індикатори портів / KiCad у статус-барі */
+QLabel[indicator="true"] {
+    padding: 2px 8px;
+    border-radius: 9px;
+    font-size: $font_size_small;
+    background: $surface_hover;
+    color: $text_muted;
+}
+QLabel[indicator="true"][state="ok"]   { background: $success_soft; color: $success; }
+QLabel[indicator="true"][state="wait"] { background: $warning_soft; color: $warning; }
+
+/* ---------- Кнопки ---------- */
+
+QPushButton {
+    background: $surface_alt;
+    color: $text;
+    border: 1px solid $border_strong;
+    border-radius: 7px;
+    padding: 6px 14px;
+    min-height: 20px;
+}
+QPushButton:hover   { background: $surface_hover; }
+QPushButton:pressed { background: $border; }
+QPushButton:disabled {
+    color: $text_disabled;
+    background: $surface;
+    border-color: $border;
+}
+QPushButton:focus { border-color: $accent; }
+
+QPushButton[variant="primary"] {
+    background: $accent;
+    color: $accent_text;
+    border: 1px solid $accent;
+    font-weight: 600;
+}
+QPushButton[variant="primary"]:hover   { background: $accent_hover; border-color: $accent_hover; }
+QPushButton[variant="primary"]:pressed { background: $accent_pressed; }
+
+QPushButton[variant="danger"]:hover {
+    background: $danger_soft;
+    color: $danger;
+    border-color: $danger;
+}
+
+QPushButton[variant="ghost"] {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 4px 8px;
+}
+QPushButton[variant="ghost"]:hover { background: $surface_hover; }
+
+/* ---------- Поля вводу ---------- */
+
+QComboBox {
+    background: $surface_alt;
+    color: $text;
+    border: 1px solid $border_strong;
+    border-radius: 7px;
+    padding: 5px 10px;
+    min-height: 20px;
+}
+QComboBox:hover { border-color: $text_muted; }
+QComboBox:focus { border-color: $accent; }
+QComboBox:disabled { color: $text_disabled; background: $surface; border-color: $border; }
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 24px;
+    border: none;
+}
+QComboBox::down-arrow { image: url("$icon_chevron"); width: 12px; height: 12px; }
+QComboBox::down-arrow:disabled { image: url("$icon_chevron_disabled"); }
+QComboBox QAbstractItemView {
+    background: $surface;
+    color: $text;
+    border: 1px solid $border_strong;
+    border-radius: 6px;
+    padding: 4px;
+    outline: 0;
+    selection-background-color: $accent_soft;
+    selection-color: $text;
+}
+
+QTextEdit, QPlainTextEdit {
+    background: $log_bg;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 6px;
+    selection-background-color: $selection;
+    selection-color: $selection_text;
+}
+QTextEdit#textEditLog {
+    font-family: "$mono_family";
+    font-size: $font_size_mono;
+}
+
+/* ---------- Прогрес ---------- */
+
+QProgressBar {
+    background: $surface_alt;
+    border: none;
+    border-radius: 4px;
+    max-height: 8px;
+    min-height: 8px;
+    text-align: center;
+    color: transparent;
+}
+QProgressBar::chunk {
+    background: $accent;
+    border-radius: 4px;
+}
+QProgressBar[state="failed"]::chunk { background: $danger; }
+QProgressBar[state="done"]::chunk   { background: $success; }
+
+/* ---------- Дерево кроків ---------- */
+
+QTreeView {
+    background: $surface;
+    alternate-background-color: $surface_alt;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 2px;
+    outline: 0;
+    selection-background-color: $selection;
+    selection-color: $selection_text;
+}
+/* Правил QTreeView::item тут свідомо немає: вони вимикають фон рядка з
+   моделі (підсвітка поточного кроку). Висоту рядка задає RowHeightDelegate,
+   колір виділення — selection-* вище та QPalette.Highlight. */
+
+QHeaderView { background: transparent; }
+QHeaderView::section {
+    background: $surface;
+    color: $text_muted;
+    border: none;
+    border-bottom: 1px solid $border;
+    padding: 7px 4px;
+    font-weight: 600;
+}
+QHeaderView::section:first { border-top-left-radius: 10px; }
+QHeaderView::section:last  { border-top-right-radius: 10px; }
+
+/* ---------- Сплітер ---------- */
+
+QSplitter::handle { background: transparent; }
+QSplitter::handle:horizontal { width: 8px; }
+QSplitter::handle:vertical   { height: 8px; }
+QSplitter::handle:hover { background: $accent_soft; border-radius: 3px; }
+
+/* ---------- Скролбари ---------- */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+QScrollBar::handle {
+    background: $scrollbar;
+    border-radius: 3px;
+}
+QScrollBar::handle:vertical   { min-height: 28px; }
+QScrollBar::handle:horizontal { min-width: 28px; }
+QScrollBar::handle:hover { background: $scrollbar_hover; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QAbstractScrollArea::corner { background: transparent; }
+
+/* ---------- Діалоги ---------- */
+
+QMessageBox, QDialog { background: $surface; }
+QMessageBox QLabel { color: $text; }

@@ -186,3 +186,30 @@ class AppSettings:
             self.save()
         except OSError:
             pass
+    # -------------------------------------------------------------------------
+    # UI
+    # -------------------------------------------------------------------------
+
+    UI_THEMES = ("system", "dark", "light")
+
+    def get_theme(self) -> str:
+        """Тема інтерфейсу: "system" | "dark" | "light"."""
+
+        ui = self._data.get("ui")
+        theme = ui.get("theme") if isinstance(ui, dict) else None
+        return theme if theme in self.UI_THEMES else "system"
+
+    def set_theme(self, theme: str) -> None:
+        if theme not in self.UI_THEMES:
+            return
+
+        ui = self._data.get("ui")
+        if not isinstance(ui, dict):
+            ui = {}
+        ui["theme"] = theme
+        self._data["ui"] = ui
+
+        try:
+            self.save()
+        except OSError:
+            pass

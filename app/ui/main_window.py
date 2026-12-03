@@ -9,7 +9,10 @@ from app.ui.pages.main_window import Ui_MainWindow
 from app.ui.pages.settings_page import Ui_settingsPage
 from app.ui.pages.settings_page_controller import PortSettingsWidget
 
-from backend.kicad_api import KiCadApi
+from app.ui.theme import ThemeManager
+
+from backend.kicad_api import KiCadApi, CONNECTION_SUCCESS
+from backend.paths import config_path
 from backend.session import DiagnosticSession
 from backend.runner import ScenarioRunner, DebugState
 from backend.serial_manager import SerialManager
@@ -20,13 +23,26 @@ from backend.models.list_model import TaskListModel, TaskStatus, STATUS_COLORS, 
 
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QStackedWidget,
-    QFileDialog, QMessageBox, QPushButton,
-    QSizePolicy, QSplitter, QMenu, QTreeView
+    QFileDialog, QMessageBox, QPushButton, QLabel, QHeaderView,
+    QSizePolicy, QSplitter, QMenu, QTreeView, QStyledItemDelegate
 )
 from PySide6.QtGui import (
-    QPixmap, QColor, QUndoStack, QShortcut, QKeySequence, QStandardItemModel, QStandardItem, QColor, QBrush, QIcon
+    QPixmap, QColor, QUndoStack, QShortcut, QKeySequence, QStandardItemModel, QStandardItem, QBrush, QIcon,
+    QActionGroup
 )
-from PySide6.QtCore import Qt, QTimer, Signal, QModelIndex, QDateTime, QStandardPaths
+from html import escape
+from PySide6.QtCore import Qt, QTimer, Signal, QModelIndex, QDateTime, QStandardPaths, QSize
+
+class RowHeightDelegate(QStyledItemDelegate):
+    """Трохи вищі рядки в дереві кроків (замість padding у QSS — той
+    ламає фон рядка, яким підсвічується поточний крок)."""
+
+    EXTRA_HEIGHT = 12
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        return QSize(size.width() + 8, size.height() + self.EXTRA_HEIGHT)
+
 
 class MainWindow(QMainWindow, Ui_MainWindow):
     def __init__(self):
@@ -37,11 +53,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         
         # Дополнительные настройки окна
         self.setWindowTitle("PCB Debugger")
-        self.resize(1280, 460)
-        self.setStyleSheet("QMainWindow { background:#0e1120; }")
+        self.resize(1360, 820)
+        self.setMinimumSize(980, 560)
 
-        # Настройки (порты, пути к KiCad и проекту) — config/settings.json
-        self.app_settings = AppSettings("config\\settings.json")
+        # Настройки (порты, пути к KiCad и проекту, тема) — config/settings.json
+        self.app_settings = AppSettings(config_path("settings.json"))
+
+        # Тема — до створення сторінок, щоб не було "блимання" кольорами
+        self.theme = ThemeManager.instance()
+        self.theme.apply(self.app_settings.get_theme())
         self._user_connect_pending = set()  # порты, подключаемые кнопкой
 
         # Запускаем KiCad и сохраняем процесс (None, если запуск не удался)
@@ -49,7 +69,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         kicad_start_error = self._start_kicad()
 
         self.kicad = KiCadApi(self, kicad_process=self.kicad_process)
-        self.kicad.connection_status_changed.connect(self.show_status_bar_msg)
+        self.kicad.connection_status_changed.connect(self.on_kicad_status)
         self.kicad.selected_nets_changed.connect(self.update_selected_nets)
         self.kicad.connection_error.connect(self.show_connection_error)
 
@@ -83,7 +103,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # Model
         self.model = TaskListModel()
         self.model.logRequested.connect(self.append_log)
-        self.model.load_from_file("config\\scenario.json")
+        self.model.load_from_file(config_path("scenario.json"))
 
         # Процесс автодиагностики
         self.runner = ScenarioRunner(self.model, self.kicad)
@@ -134,9 +154,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         # Текстовий статус дебага (поки що просто дублюємо в той самий лог)
         self.runner.debugStatus.connect(self.append_log)
 
-        self.ui_main_page.treeViewTaskList.setModel(self.model)
-        self.ui_main_page.treeViewTaskList.setColumnWidth(0, 350)
-        self.ui_main_page.treeViewTaskList.setContextMenuPolicy(Qt.CustomContextMenu)
+        tree = self.ui_main_page.treeViewTaskList
+        tree.setModel(self.model)
+        tree.setRootIsDecorated(False)        # плоский список кроків
+        tree.setUniformRowHeights(True)
+        tree.setAlternatingRowColors(True)
+        tree.setAllColumnsShowFocus(True)
+        tree.setIconSize(QSize(14, 14))
+        tree.setItemDelegate(RowHeightDelegate(tree))
+        header = tree.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        tree.setContextMenuPolicy(Qt.CustomContextMenu)
+
+        # Ліва колонка (сценарій) ширша за праву (керування + журнал)
+        self.ui_main_page.splitter.setStretchFactor(0, 3)
+        self.ui_main_page.splitter.setStretchFactor(1, 2)
+        self.ui_main_page.splitter.setSizes([780, 520])
+        self.ui_main_page.pushButtonClearLog.clicked.connect(self.ui_main_page.textEditLog.clear)
 
         self.ui_main_page.treeViewTaskList.clicked.connect(self.on_click)
         self.ui_main_page.treeViewTaskList.doubleClicked.connect(self.on_double_click)
@@ -150,24 +187,26 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         # Індикатори стану дебагу (кольорова точка + прогрес) і брейкпоінти
         self._init_debug_indicators()
+
+        # Індикатори KiCad / портів у статус-барі
+        self._init_status_indicators()
+
+        # Тема: меню, сторінка налаштувань, перефарбування
+        self._init_theme_controls()
     
     # ---- Індикатори дебагу: статус/прогрес/підказка на панелі + кнопки ----
 
-    # Колір тексту для кожного "сенсу" паузи — не всі PAUSED однакові
-    _INDICATOR_COLORS = {
-        "idle": "#8a8f98",       # сірий — сесія не активна
-        "running": "#2ecc71",    # зелений — йде автопрогін / чекаємо відповідь плати
-        "manual": "#f1c40f",     # жовтий — чекаємо, поки оператор сам відмітить результат
-        "breakpoint": "#e74c3c",  # червоний — зупинились на брейкпоінті (fail-graph або user)
-        "paused": "#7f8fa6",     # приглушений синьо-сірий — оператор сам натиснув Пауза
-        "finished": "#3498db",   # синій — сценарій пройдено до кінця
-    }
+    # Колір пігулки стану задається в assets/styles/app.qss через
+    # property "state" у QLabel#label_debugStatus (кольори — з теми):
+    #   idle — сірий (сесія не активна), running — зелений (автопрогін),
+    #   manual — жовтий (чекаємо оператора), breakpoint — червоний,
+    #   paused — приглушений (оператор натиснув Пауза), finished — синій.
 
     _HINT_TEXTS = {
         "manual": "Відмітьте результат кроку (ПКМ у дереві → Перевірено/Провалено), потім натисніть «Наступний крок».",
         "breakpoint": "Полагодьте плату і натисніть «Продовжити» (кнопка Старт/Пауза) — крок буде перевірено ще раз.",
         "paused": "Дебаг на паузі. Натисніть «Продовжити», щоб піти далі з того самого місця.",
-        "running": "-",
+        "running": "Йде автоматична перевірка. «Пауза» — зупинитись після поточного кроку.",
         "finished": "Сценарій пройдено до кінця. «Перезапустити» — почати заново.",
         "idle": "Натисніть «Старт», щоб почати перевірку плати.",
     }
@@ -205,7 +244,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if state_value == DebugState.RUNNING.value:
             self._last_pause_reason = "paused"  # скидаємо — наступна пауза за замовчуванням "проста"
             reason, text = "running", "Виконується…"
-            icon_theme, button_text = QIcon.ThemeIcon.MediaPlaybackPause, "Пауза"
+            icon_name, button_text = "pause-fill", "Пауза"
         elif state_value == DebugState.PAUSED.value:
             reason = self._last_pause_reason
             text = {
@@ -213,27 +252,150 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 "breakpoint": "Зупинено",
                 "paused": "На паузі",
             }[reason]
-            icon_theme, button_text = QIcon.ThemeIcon.MediaPlaybackStart, "Продовжити"
+            icon_name, button_text = "play-fill", "Продовжити"
         elif state_value == DebugState.FINISHED.value:
             reason, text = "finished", "Сценарій завершено"
-            icon_theme, button_text = QIcon.ThemeIcon.MediaPlaybackStart, "Старт"
+            icon_name, button_text = "play-fill", "Старт"
         else:  # idle
             reason, text = "idle", "Дебаг не запущено"
-            icon_theme, button_text = QIcon.ThemeIcon.MediaPlaybackStart, "Старт"
+            icon_name, button_text = "play-fill", "Старт"
 
-        color = self._INDICATOR_COLORS[reason]
-        self.ui_main_page.label_debugStatus.setText(text)
-        self.ui_main_page.label_debugStatus.setStyleSheet(f"color: {color}; font-weight: bold;")
+        self._debug_reason = reason
+        self._start_icon_name = icon_name
 
-        self.ui_main_page.pushButtonDebugStartStop.setIcon(QIcon(QIcon.fromTheme(icon_theme)))
-        self.ui_main_page.pushButtonDebugStartStop.setToolTip(button_text)
+        status = self.ui_main_page.label_debugStatus
+        status.setText(f"●  {text}")
+        status.setProperty("state", reason)
+        ThemeManager.repolish(status)
+
+        self.ui_main_page.label_debugHint.setText(self._HINT_TEXTS[reason])
+
+        start = self.ui_main_page.pushButtonDebugStartStop
+        start.setText(f" {button_text}")
+        start.setIcon(self.theme.icon(icon_name, "accent_text"))
+        start.setToolTip(f"{button_text} (F5)")
+
+        # Кнопки, що не мають сенсу без активної сесії
+        active = state_value in (DebugState.RUNNING.value, DebugState.PAUSED.value)
+        self.ui_main_page.pushButtonDebugStop.setEnabled(active)
 
     def _update_progress_label(self):
         counts = self.model.get_status_counts()
-        done = counts[TaskStatus.PASSED] + counts[TaskStatus.FAILED] + counts[TaskStatus.SKIPPED]
-        self.ui_main_page.label_debugOverallInfo.setText(
-            f"{done}/{counts['total']}  (помилок: {counts[TaskStatus.FAILED]}, пропущено: {counts[TaskStatus.SKIPPED]})"
+        total = counts["total"]
+        failed = counts[TaskStatus.FAILED]
+        skipped = counts[TaskStatus.SKIPPED]
+        done = counts[TaskStatus.PASSED] + failed + skipped
+
+        t = self.theme
+        parts = [f"<b>{done}</b> / {total}"]
+        if failed:
+            parts.append(f"<span style='color:{t.hex('danger')}'>помилок: {failed}</span>")
+        if skipped:
+            parts.append(f"<span style='color:{t.hex('warning')}'>пропущено: {skipped}</span>")
+        self.ui_main_page.label_debugOverallInfo.setText("&nbsp;&nbsp;·&nbsp;&nbsp;".join(parts))
+
+        bar = self.ui_main_page.progressBar_debug
+        bar.setMaximum(max(total, 1))
+        bar.setValue(done)
+        state = "failed" if failed else ("done" if total and done == total else "")
+        if bar.property("state") != state:
+            bar.setProperty("state", state)
+            ThemeManager.repolish(bar)
+
+    # ---- Індикатори KiCad / портів у статус-барі ----
+
+    def _init_status_indicators(self):
+        self._indicators = {}
+        for key, title in (("kicad", "KiCad"), (PortSettingsWidget.PORT_BT, "BT"),
+                           (PortSettingsWidget.PORT_RS, "RS")):
+            label = QLabel()
+            label.setProperty("indicator", True)
+            self.statusBar().addPermanentWidget(label)
+            self._indicators[key] = (label, title)
+            self._set_indicator(key, "off")
+        if getattr(self, "_last_kicad_status", None):
+            self.on_kicad_status(self._last_kicad_status)
+
+    _INDICATOR_TIPS = {"ok": "підключено", "wait": "підключення…", "off": "не підключено"}
+
+    def _set_indicator(self, key: str, state: str):
+        label, title = self._indicators[key]
+        label.setText(f"●  {title}")
+        label.setToolTip(f"{title}: {self._INDICATOR_TIPS[state]}")
+        label.setProperty("state", state)
+        ThemeManager.repolish(label)
+
+    # ---- Тема ----
+
+    _THEME_ACTIONS = ("system", "dark", "light")
+
+    def _init_theme_controls(self):
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        self._theme_actions = {
+            "system": self.action_themeSystem,
+            "dark": self.action_themeDark,
+            "light": self.action_themeLight,
+        }
+        for mode, action in self._theme_actions.items():
+            group.addAction(action)
+            action.triggered.connect(lambda _=False, m=mode: self.set_theme(m))
+        self.action_toggleTheme.triggered.connect(
+            lambda: self.set_theme("light" if self.theme.is_dark else "dark")
         )
+        self.settings_page_widget.theme_selected.connect(self.set_theme)
+
+        self.theme.theme_changed.connect(self._on_theme_changed)
+        self._sync_theme_controls()
+        self._on_theme_changed()
+
+    def set_theme(self, mode: str):
+        """Вибір користувача (меню / налаштування / Ctrl+T)."""
+        self.app_settings.set_theme(mode)
+        self.theme.apply(mode)
+        self._sync_theme_controls()
+
+    def _sync_theme_controls(self):
+        mode = self.theme.mode
+        self._theme_actions[mode].setChecked(True)
+        self.settings_page_widget.set_theme(mode)
+
+    def _on_theme_changed(self, *_):
+        t = self.theme
+
+        # Кольори статусів і поточного кроку в дереві
+        self.model.apply_palette(
+            {
+                TaskStatus.NOT_TESTED: t.color("text_muted"),
+                TaskStatus.PASSED: t.color("success"),
+                TaskStatus.FAILED: t.color("danger"),
+                TaskStatus.SKIPPED: t.color("warning"),
+            },
+            t.color("current_step"),
+            t.color("current_marker"),
+        )
+
+        # Іконки кнопок і меню
+        ui = self.ui_main_page
+        ui.pushButtonDebugStartStop.setIcon(t.icon(self._start_icon_name, "accent_text"))
+        ui.pushButtonDebugNextStep.setIcon(t.icon("skip-end-fill"))
+        ui.pushButtonDebugRestart.setIcon(t.icon("arrow-counterclockwise"))
+        ui.pushButtonDebugStop.setIcon(t.icon("stop-fill", "danger"))
+        ui.pushButtonClearLog.setIcon(t.icon("trash3", "text_muted", 14))
+
+        self.action_openDigagnostic.setIcon(t.icon("folder2-open"))
+        self.action_saveDiagnostic.setIcon(t.icon("save"))
+        self.action_connectKiCAD.setIcon(t.icon("plug"))
+        self.action_debug_start_pause.setIcon(t.icon("play-fill"))
+        self.action_debug_nextStep.setIcon(t.icon("skip-end-fill"))
+        self.action_debug_stop.setIcon(t.icon("stop-fill"))
+        self.action_debug_restart.setIcon(t.icon("arrow-counterclockwise"))
+        self.action_mainPage.setIcon(t.icon("list-check"))
+        self.action_settingsPage.setIcon(t.icon("gear"))
+        self.action_toggleTheme.setIcon(t.icon("sun" if t.is_dark else "moon-stars"))
+
+        # Кольорові частини тексту (лічильник помилок)
+        self._update_progress_label()
 
     def connect_actions(self):
         """Подключение действий из меню к слотам"""
@@ -277,7 +439,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     # --- Добавление записи в лог с таймштампом ---
     def append_log(self, text: str):
         timestamp = QDateTime.currentDateTime().toString("HH:mm:ss")
-        self.ui_main_page.textEditLog.append(f"[{timestamp}] {text}")
+        t = self.theme
+        body = escape(str(text))
+        lowered = body.lower()
+        if "помилк" in lowered or "провал" in lowered or "error" in lowered:
+            body = f"<span style='color:{t.hex('danger')}'>{body}</span>"
+        self.ui_main_page.textEditLog.append(
+            f"<span style='color:{t.hex('text_muted')}'>{timestamp}</span>&nbsp;&nbsp;{body}"
+        )
 
     # --- ПКМ: контекстное меню ---
     def on_context_menu(self, pos):
@@ -380,10 +549,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             QMessageBox.information(self, "Успіх", f"Файл збережено: {file_path}")
         
     def toggle_stay_on_top(self):
-        if self.windowFlags() & Qt.WindowStaysOnTopHint:
-            self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        else:
-            self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
+        on_top = not (self.windowFlags() & Qt.WindowStaysOnTopHint)
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, on_top)
+        self.actionStay_On_Top.setChecked(on_top)
         self.show()
     
     def connect_kicad(self):
@@ -405,12 +573,25 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.runner.restart()
 
     def show_status_bar_msg(self, text):
-        self.statusBar().showMessage(text, 3000)
+        self.statusBar().showMessage(text, 4000)
+
+    def on_kicad_status(self, text: str):
+        self.show_status_bar_msg(text)
+        self._last_kicad_status = text
+        if not hasattr(self, "_indicators"):
+            return  # статус-бар ще не зібраний — застосуємо в _init_status_indicators
+        if text == CONNECTION_SUCCESS:
+            self._set_indicator("kicad", "ok")
+        elif text.startswith("Інфо: Підключення"):
+            self._set_indicator("kicad", "wait")
+        else:
+            self._set_indicator("kicad", "off")
 
     def update_selected_nets(self, nets):
         self.ui_main_page.label_objSelect.setText(
             "Обрано nets: " + (", ".join(nets) if nets else "-")
         )
+        self.ui_main_page.label_objSelect.setToolTip(", ".join(nets))
 
     def show_connection_error(self, title: str, message: str) -> None:
         QMessageBox.critical(self, title, message)
@@ -549,16 +730,19 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def on_port_connected(self, port_key: str):
         """SerialManager подтвердил подключение."""
         self.settings_page_widget.set_state(port_key, PortSettingsWidget.STATE_CONNECTED)
+        self._set_indicator(port_key, "ok")
         self.append_log(f"Порт {port_key} підключено.")
 
     def on_port_disconnected(self, port_key: str):
         """Порт закрыт (пользователем или потерян)."""
         self.settings_page_widget.set_state(port_key, PortSettingsWidget.STATE_DISCONNECTED)
+        self._set_indicator(port_key, "off")
         self.append_log(f"Порт {port_key} відключено.")
 
     def on_port_reconnecting(self, port_key: str):
         """Порт недоступен — SerialManager повторяет попытки автоматично."""
         self.settings_page_widget.set_state(port_key, PortSettingsWidget.STATE_CONNECTING)
+        self._set_indicator(port_key, "wait")
         self.append_log(f"Порт {port_key} недоступний, очікуємо на відновлення зв'язку…")
         self.show_status_bar_msg(f"Порт {port_key}: очікування відновлення зв'язку…")
 

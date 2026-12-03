@@ -48,20 +48,21 @@ STATUS_TO_OPTION_KEY = {
     TaskStatus.SKIPPED: "skip",
 }
 
-# Підсвітка поточного кроку — аналог жовтої стрілки на рядку в дебагері IDE
+# Підсвітка поточного кроку — аналог жовтої стрілки на рядку в дебагері IDE.
+# Значення за замовчуванням; під тему їх міняє TaskListModel.apply_palette().
 CURRENT_STEP_BACKGROUND = QColor("#3a3f5c")
 CURRENT_STEP_MARKER_COLOR = QColor("#f1c40f")
 
 BREAKPOINT_PREFIX = "⛔ "  # текстовий маркер брейкпоінта в назві кроку (гутер тут не передбачений)
 
 
-def _make_current_step_icon() -> QIcon:
+def _make_current_step_icon(color: QColor = CURRENT_STEP_MARKER_COLOR) -> QIcon:
     """Іконка-трикутник 'сюди дійшов раннер', малюється один раз і кешується."""
     pixmap = QPixmap(14, 14)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setBrush(QBrush(CURRENT_STEP_MARKER_COLOR))
+    painter.setBrush(QBrush(color))
     painter.setPen(Qt.NoPen)
     triangle = QPolygonF([QPointF(2, 2), QPointF(12, 7), QPointF(2, 12)])
     painter.drawPolygon(triangle)
@@ -82,6 +83,46 @@ class TaskListModel(QStandardItemModel):
         self.start_id = None
         self._current_id = None
         self._current_icon = _make_current_step_icon()
+        self._status_colors = dict(STATUS_COLORS)
+        self._current_background = QColor(CURRENT_STEP_BACKGROUND)
+
+    def apply_palette(self, status_colors: dict, current_background: QColor,
+                      current_marker: QColor):
+        """
+        Кольори під тему інтерфейсу: {TaskStatus: QColor|None}, фон і маркер
+        поточного кроку. Перефарбовує вже показані рядки.
+        """
+        self._status_colors = dict(status_colors)
+        self._current_background = QColor(current_background)
+        self._current_icon = _make_current_step_icon(current_marker)
+
+        for row in range(self.rowCount()):
+            self._paint_status(row, self.get_status(self.index(row, 0)))
+
+        if self._current_id is not None:
+            index = self.get_index_by_id(self._current_id)
+            if index is not None:
+                self.item(index.row(), 0).setIcon(self._current_icon)
+                self._paint_row_background(index.row(), self._current_background)
+
+    def _paint_row_background(self, row: int, color: QColor | None):
+        """Фон усього рядка (усі колонки) — None прибирає підсвітку."""
+        for column in range(self.columnCount()):
+            item = self.item(row, column)
+            if item is None:
+                continue
+            if color is None:
+                item.setData(None, Qt.BackgroundRole)
+            else:
+                item.setBackground(QBrush(color))
+
+    def _paint_status(self, row: int, status: "TaskStatus"):
+        status_item = self.item(row, 2)
+        color = self._status_colors.get(status)
+        if color is not None:
+            status_item.setForeground(QBrush(color))
+        else:
+            status_item.setData(None, Qt.ForegroundRole)
 
     def load_from_file(self, path: str):
         with open(path, encoding="utf-8") as f:
@@ -195,11 +236,7 @@ class TaskListModel(QStandardItemModel):
         name_item.setData(status.value, STATUS_ROLE)
         status_item.setText(STATUS_LABELS[status])
 
-        color = STATUS_COLORS[status]
-        if color is not None:
-            status_item.setForeground(QBrush(color))
-        else:
-            status_item.setData(None, Qt.ForegroundRole)
+        self._paint_status(row, status)
 
         # Логирование результата по options[pass/fail].log
         key = STATUS_TO_OPTION_KEY.get(status)
@@ -222,7 +259,7 @@ class TaskListModel(QStandardItemModel):
                 prev_item = self.item(prev_index.row(), 0)
                 prev_item.setData(False, CURRENT_ROLE)
                 prev_item.setIcon(QIcon())
-                prev_item.setBackground(QBrush())
+                self._paint_row_background(prev_index.row(), None)
 
         if index is None:
             self._current_id = None
@@ -232,7 +269,7 @@ class TaskListModel(QStandardItemModel):
         item = self.item(index.row(), 0)
         item.setData(True, CURRENT_ROLE)
         item.setIcon(self._current_icon)
-        item.setBackground(QBrush(CURRENT_STEP_BACKGROUND))
+        self._paint_row_background(index.row(), self._current_background)
 
         self._current_id = self.get_id(index)
         self.currentStepChanged.emit(self._current_id)
