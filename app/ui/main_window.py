@@ -31,6 +31,7 @@ from PySide6.QtGui import (
     QActionGroup
 )
 from html import escape
+import re
 from PySide6.QtCore import Qt, QTimer, Signal, QModelIndex, QDateTime, QStandardPaths, QSize
 
 class RowHeightDelegate(QStyledItemDelegate):
@@ -437,13 +438,34 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.ui_main_page.label_hint.setText(hint)
 
     # --- Добавление записи в лог с таймштампом ---
+    # Іменовані кольори з повідомлень лога -> токени теми
+    _LOG_COLOR_TOKENS = {
+        "red": "danger", "green": "success", "lime": "success",
+        "orange": "warning", "yellow": "warning",
+        "cyan": "info", "blue": "info", "gray": "text_muted", "grey": "text_muted",
+    }
+    _HTML_TAG_RE = re.compile(r"</?[a-zA-Z][^<>]*>|&[a-zA-Z]+;|&#\d+;")
+    _LOG_COLOR_RE = re.compile(
+        r"color\s*:\s*(" + "|".join(_LOG_COLOR_TOKENS) + r")\b", re.IGNORECASE
+    )
+
     def append_log(self, text: str):
         timestamp = QDateTime.currentDateTime().toString("HH:mm:ss")
         t = self.theme
-        body = escape(str(text))
-        lowered = body.lower()
-        if "помилк" in lowered or "провал" in lowered or "error" in lowered:
-            body = f"<span style='color:{t.hex('danger')}'>{body}</span>"
+        text = str(text)
+
+        if self._HTML_TAG_RE.search(text):
+            # Повідомлення з власною розміткою (runner: PASS/FAIL, тип кроку) —
+            # залишаємо HTML, лише замінюємо "сирі" кольори на кольори теми,
+            # щоб вони читались і на темному, і на світлому фоні.
+            body = self._LOG_COLOR_RE.sub(
+                lambda m: f"color:{t.hex(self._LOG_COLOR_TOKENS[m.group(1).lower()])}", text
+            )
+        else:
+            body = escape(text)
+            lowered = body.lower()
+            if "помилк" in lowered or "провал" in lowered or "error" in lowered:
+                body = f"<span style='color:{t.hex('danger')}'>{body}</span>"
         self.ui_main_page.textEditLog.append(
             f"<span style='color:{t.hex('text_muted')}'>{timestamp}</span>&nbsp;&nbsp;{body}"
         )
