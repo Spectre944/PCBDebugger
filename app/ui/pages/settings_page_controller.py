@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QWidget, QMessageBox, QFileDialog
 from PySide6.QtCore import Signal, Qt
 
 from app.ui.pages.settings_page import Ui_settingsPage
+from app.ui.theme import ThemeManager, THEME_TITLES
 
 
 class PortSettingsWidget(QWidget, Ui_settingsPage):
@@ -30,6 +31,8 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
     # Пути KiCad выбраны пользователем через файловый диалог
     kicad_path_changed = Signal(str)
     project_path_changed = Signal(str)
+    # Користувач вибрав тему: "system" | "dark" | "light"
+    theme_selected = Signal(str)
 
     # Состояния порта
     STATE_DISCONNECTED = "disconnected"
@@ -96,6 +99,19 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
         self._set_extra_visible(self.PORT_BT, False)
         self._set_extra_visible(self.PORT_RS, False)
 
+        for button in (self.pushButton_bt_settings, self.pushButton_rs_settings):
+            button.setText("")
+            button.setToolTip("Додаткові параметри порту")
+            button.setCheckable(True)
+        for label in (self.label, self.label_8):
+            label.setStyleSheet("font-weight: 600;")
+        for key in (self.PORT_BT, self.PORT_RS):
+            self._update_connect_button_style(key)
+
+        theme = ThemeManager.instance()
+        theme.theme_changed.connect(self._apply_icons)
+        self._apply_icons()
+
     # ------------------------------------------------------------------ #
     #  Инициализация
     # ------------------------------------------------------------------ #
@@ -107,6 +123,10 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
         # Имена портов
         self.comboBox_bt_port_name.addItems(ports)
         self.comboBox_rs_port_name.addItems(ports)
+
+        # Тема
+        for mode, title in THEME_TITLES.items():
+            self.comboBox_theme.addItem(title, mode)
 
         # Baudrate
         for br in self.BAUDRATES:
@@ -154,6 +174,10 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
                     lambda _=None, key=port_key: self.params_changed.emit(key)
                 )
 
+        self.comboBox_theme.currentIndexChanged.connect(
+            lambda _=None: self.theme_selected.emit(self.comboBox_theme.currentData())
+        )
+
         # Кнопки подключения/отключения
         self.pushButton_bt_connect.clicked.connect(
             lambda: self._on_connect_clicked(self.PORT_BT)
@@ -168,12 +192,33 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
 
     def _toggle_extra(self, port_key: str):
         widgets = self._extra_widgets[port_key]
-        visible = widgets[0].isVisible()
+        visible = not widgets[0].isHidden()  # isVisible() = False, поки сторінка не показана
         self._set_extra_visible(port_key, not visible)
 
     def _set_extra_visible(self, port_key: str, visible: bool):
         for w in self._extra_widgets[port_key]:
             w.setVisible(visible)
+        button = (self.pushButton_bt_settings if port_key == self.PORT_BT
+                  else self.pushButton_rs_settings)
+        button.setChecked(visible)
+
+    def _apply_icons(self, *_):
+        theme = ThemeManager.instance()
+        for button in (self.pushButton_bt_settings, self.pushButton_rs_settings):
+            button.setIcon(theme.icon("sliders"))
+        for button in (self.pushButton_kicad_set_path, self.pushButton_set_project_path):
+            button.setIcon(theme.icon("folder2-open"))
+            button.setText(" Відкрити")
+
+    def _update_connect_button_style(self, port_key: str):
+        button = self.pushButton_bt_connect if port_key == self.PORT_BT else self.pushButton_rs_connect
+        variant = {
+            self.STATE_DISCONNECTED: "primary",
+            self.STATE_CONNECTING: "",
+            self.STATE_CONNECTED: "danger",
+        }[self._state[port_key]]
+        button.setProperty("variant", variant)
+        ThemeManager.repolish(button)
 
     def _choose_kicad_path(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -247,6 +292,14 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
         # Длинный путь не должен растягивать страницу
         label.setWordWrap(True)
 
+    def set_theme(self, mode: str):
+        """Показує вибрану тему (без сигналу)."""
+        index = self.comboBox_theme.findData(mode)
+        if index != -1:
+            self.comboBox_theme.blockSignals(True)
+            self.comboBox_theme.setCurrentIndex(index)
+            self.comboBox_theme.blockSignals(False)
+
     def get_params(self, port_key: str) -> dict:
         """Текущие значения полей порта (для сохранения в settings.json)."""
         name, baud, stop, parity, flow = self._param_widgets[port_key]
@@ -301,6 +354,8 @@ class PortSettingsWidget(QWidget, Ui_settingsPage):
             self.STATE_CONNECTING: "Скасувати",
             self.STATE_CONNECTED: "Відключитись",
         }[state])
+
+        self._update_connect_button_style(port_key)
 
         editable = state == self.STATE_DISCONNECTED
 

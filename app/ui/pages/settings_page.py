@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 
 ################################################################################
-## Form generated from reading UI file 'settingPagepkXpHW.ui'
+## Form generated from reading UI file 'settingPage.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.10.2
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -25,9 +25,9 @@ class Ui_settingsPage(object):
             settingsPage.setObjectName(u"settingsPage")
         settingsPage.resize(950, 754)
         self.verticalLayout = QVBoxLayout(settingsPage)
-        self.verticalLayout.setSpacing(100)
+        self.verticalLayout.setSpacing(18)
         self.verticalLayout.setObjectName(u"verticalLayout")
-        self.verticalLayout.setContentsMargins(100, 20, 100, 20)
+        self.verticalLayout.setContentsMargins(28, 20, 28, 20)
         self.frame = QFrame(settingsPage)
         self.frame.setObjectName(u"frame")
         self.frame.setFrameShape(QFrame.Shape.NoFrame)
@@ -46,10 +46,13 @@ class Ui_settingsPage(object):
 
         self.frame_3 = QFrame(self.frame)
         self.frame_3.setObjectName(u"frame_3")
-        self.frame_3.setFrameShape(QFrame.Shape.StyledPanel)
+        self.frame_3.setFrameShape(QFrame.Shape.NoFrame)
+        self.frame_3.setProperty(u"card", True)
         self.frame_3.setFrameShadow(QFrame.Shadow.Raised)
         self.verticalLayout_3 = QVBoxLayout(self.frame_3)
+        self.verticalLayout_3.setSpacing(10)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.verticalLayout_3.setContentsMargins(16, 12, 12, 12)
         self.gridLayout = QGridLayout()
         self.gridLayout.setSpacing(5)
         self.gridLayout.setObjectName(u"gridLayout")
@@ -231,10 +234,13 @@ class Ui_settingsPage(object):
         sizePolicy2.setVerticalStretch(0)
         sizePolicy2.setHeightForWidth(self.frame_4.sizePolicy().hasHeightForWidth())
         self.frame_4.setSizePolicy(sizePolicy2)
-        self.frame_4.setFrameShape(QFrame.Shape.StyledPanel)
+        self.frame_4.setFrameShape(QFrame.Shape.NoFrame)
+        self.frame_4.setProperty(u"card", True)
         self.frame_4.setFrameShadow(QFrame.Shadow.Raised)
         self.verticalLayout_5 = QVBoxLayout(self.frame_4)
+        self.verticalLayout_5.setSpacing(10)
         self.verticalLayout_5.setObjectName(u"verticalLayout_5")
+        self.verticalLayout_5.setContentsMargins(16, 12, 12, 12)
         self.horizontalLayout = QHBoxLayout()
         self.horizontalLayout.setSpacing(5)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
@@ -292,6 +298,45 @@ class Ui_settingsPage(object):
 
         self.verticalLayout.addWidget(self.frame_2)
 
+        self.frame_ui = QFrame(settingsPage)
+        self.frame_ui.setObjectName(u"frame_ui")
+        self.frame_ui.setFrameShape(QFrame.Shape.NoFrame)
+        self.verticalLayout_ui = QVBoxLayout(self.frame_ui)
+        self.verticalLayout_ui.setObjectName(u"verticalLayout_ui")
+        self.label_ui_title = QLabel(self.frame_ui)
+        self.label_ui_title.setObjectName(u"label_ui_title")
+
+        self.verticalLayout_ui.addWidget(self.label_ui_title)
+
+        self.frame_5 = QFrame(self.frame_ui)
+        self.frame_5.setObjectName(u"frame_5")
+        self.frame_5.setFrameShape(QFrame.Shape.NoFrame)
+        self.frame_5.setProperty(u"card", True)
+        self.horizontalLayout_theme = QHBoxLayout(self.frame_5)
+        self.horizontalLayout_theme.setSpacing(10)
+        self.horizontalLayout_theme.setObjectName(u"horizontalLayout_theme")
+        self.horizontalLayout_theme.setContentsMargins(16, 12, 12, 12)
+        self.label_theme = QLabel(self.frame_5)
+        self.label_theme.setObjectName(u"label_theme")
+
+        self.horizontalLayout_theme.addWidget(self.label_theme)
+
+        self.horizontalSpacer_theme = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_theme.addItem(self.horizontalSpacer_theme)
+
+        self.comboBox_theme = QComboBox(self.frame_5)
+        self.comboBox_theme.setObjectName(u"comboBox_theme")
+        self.comboBox_theme.setMinimumSize(QSize(200, 0))
+
+        self.horizontalLayout_theme.addWidget(self.comboBox_theme)
+
+
+        self.verticalLayout_ui.addWidget(self.frame_5)
+
+
+        self.verticalLayout.addWidget(self.frame_ui)
+
         self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
         self.verticalLayout.addItem(self.verticalSpacer)
@@ -304,7 +349,8 @@ class Ui_settingsPage(object):
 
     def retranslateUi(self, settingsPage):
         settingsPage.setWindowTitle(QCoreApplication.translate("settingsPage", u"Form", None))
-        self.labelSerialSettingName.setText(QCoreApplication.translate("settingsPage", u"\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u043f\u043e\u0440\u0442\u0456\u0432", None))
+        self.labelSerialSettingName.setProperty(u"role", QCoreApplication.translate("settingsPage", u"sectionTitle", None))
+        self.labelSerialSettingName.setText(QCoreApplication.translate("settingsPage", u"\u041f\u041e\u0421\u041b\u0406\u0414\u041e\u0412\u041d\u0406 \u041f\u041e\u0420\u0422\u0418", None))
         self.pushButton_bt_settings.setText(QCoreApplication.translate("settingsPage", u"...", None))
         self.label_4.setText(QCoreApplication.translate("settingsPage", u"Parity", None))
         self.label_3.setText(QCoreApplication.translate("settingsPage", u"Stop Bit", None))
@@ -319,10 +365,14 @@ class Ui_settingsPage(object):
         self.label_9.setText(QCoreApplication.translate("settingsPage", u"Baudrate", None))
         self.pushButton_rs_connect.setText(QCoreApplication.translate("settingsPage", u"\u041f\u0456\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u0438\u0441\u044c", None))
         self.label_10.setText(QCoreApplication.translate("settingsPage", u"Flow Control", None))
-        self.label_11.setText(QCoreApplication.translate("settingsPage", u"\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f KiCAD", None))
+        self.label_11.setProperty(u"role", QCoreApplication.translate("settingsPage", u"sectionTitle", None))
+        self.label_11.setText(QCoreApplication.translate("settingsPage", u"KICAD", None))
         self.label_12.setText(QCoreApplication.translate("settingsPage", u"\u0428\u043b\u044f\u0445 \u0434\u043e KiCAD", None))
         self.pushButton_kicad_set_path.setText(QCoreApplication.translate("settingsPage", u"\u0412\u0456\u0434\u043a\u0440\u0438\u0442\u0438", None))
-        self.label_13.setText(QCoreApplication.translate("settingsPage", u"\u0428\u043b\u044f\u0445 \u0434\u043e \u0444\u0430\u0439\u043b\u0443 \u043f\u0440\u043e\u0435\u043a\u0442\u0430", None))
+        self.label_13.setText(QCoreApplication.translate("settingsPage", u"\u0428\u043b\u044f\u0445 \u0434\u043e \u0444\u0430\u0439\u043b\u0443 \u043f\u0440\u043e\u0454\u043a\u0442\u0443", None))
         self.pushButton_set_project_path.setText(QCoreApplication.translate("settingsPage", u"\u0412\u0456\u0434\u043a\u0440\u0438\u0442\u0438", None))
+        self.label_ui_title.setProperty(u"role", QCoreApplication.translate("settingsPage", u"sectionTitle", None))
+        self.label_ui_title.setText(QCoreApplication.translate("settingsPage", u"\u0406\u041d\u0422\u0415\u0420\u0424\u0415\u0419\u0421", None))
+        self.label_theme.setText(QCoreApplication.translate("settingsPage", u"\u0422\u0435\u043c\u0430 \u043e\u0444\u043e\u0440\u043c\u043b\u0435\u043d\u043d\u044f", None))
     # retranslateUi
 

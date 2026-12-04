@@ -7,6 +7,8 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from backend.paths import config_path
+
 
 DEFAULT_TIMEOUT_MS = 2000
 DEFAULT_STEP_DELAY_MS = 500
@@ -439,7 +441,7 @@ class SerialStepHandler(QObject):
 
         try:
             with open(
-                "config\\d1_net_map.json",
+                config_path("d1_net_map.json"),
                 encoding="utf-8",
             ) as file:
                 data = json.load(file)
@@ -463,7 +465,7 @@ class SerialStepHandler(QObject):
 
         try:
             with open(
-                "config\\dac_channel_map.json",
+                config_path("dac_channel_map.json"),
                 encoding="utf-8",
             ) as file:
                 data = json.load(file)

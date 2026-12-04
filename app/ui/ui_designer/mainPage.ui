@@ -34,10 +34,21 @@
     <property name="title">
      <string>Вигляд</string>
     </property>
-    <addaction name="actionStay_On_Top"/>
-    <addaction name="separator"/>
+    <widget class="QMenu" name="menu_theme">
+     <property name="title">
+      <string>Тема</string>
+     </property>
+     <addaction name="action_themeSystem"/>
+     <addaction name="action_themeDark"/>
+     <addaction name="action_themeLight"/>
+     <addaction name="separator"/>
+     <addaction name="action_toggleTheme"/>
+    </widget>
     <addaction name="action_mainPage"/>
     <addaction name="action_settingsPage"/>
+    <addaction name="separator"/>
+    <addaction name="menu_theme"/>
+    <addaction name="actionStay_On_Top"/>
    </widget>
    <widget class="QMenu" name="menuKiCAD">
     <property name="title">
@@ -62,12 +73,18 @@
   <widget class="QStatusBar" name="statusbar"/>
   <action name="action_openDigagnostic">
    <property name="text">
-    <string>Відкрити</string>
+    <string>Відкрити…</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
    </property>
   </action>
   <action name="actionStay_On_Top">
    <property name="text">
-    <string>Stay On Top</string>
+    <string>Поверх усіх вікон</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
    </property>
    <property name="shortcut">
     <string>F11</string>
@@ -75,7 +92,10 @@
   </action>
   <action name="action_saveDiagnostic">
    <property name="text">
-    <string>Зберегти</string>
+    <string>Зберегти…</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
    </property>
   </action>
   <action name="action_connectKiCAD">
@@ -85,20 +105,10 @@
   </action>
   <action name="action_debug_start_pause">
    <property name="text">
-    <string>Запустити</string>
+    <string>Старт / Пауза</string>
    </property>
    <property name="shortcut">
     <string>F5</string>
-   </property>
-  </action>
-  <action name="action_2">
-   <property name="text">
-    <string>Пауза</string>
-   </property>
-  </action>
-  <action name="action_3">
-   <property name="text">
-    <string>Зупинити</string>
    </property>
   </action>
   <action name="action_debug_nextStep">
@@ -129,10 +139,48 @@
    <property name="text">
     <string>Головна сторінка</string>
    </property>
+   <property name="shortcut">
+    <string>Ctrl+1</string>
+   </property>
   </action>
   <action name="action_settingsPage">
    <property name="text">
     <string>Налаштування</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+2</string>
+   </property>
+  </action>
+  <action name="action_themeSystem">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Як у системі</string>
+   </property>
+  </action>
+  <action name="action_themeDark">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Темна</string>
+   </property>
+  </action>
+  <action name="action_themeLight">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Світла</string>
+   </property>
+  </action>
+  <action name="action_toggleTheme">
+   <property name="text">
+    <string>Перемкнути темна / світла</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+T</string>
    </property>
   </action>
  </widget>
